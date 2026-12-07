@@ -22,6 +22,7 @@ final class AuthService
 {
     private const PATH_PUBLIC_KEYS = 'v3/user/public_keys';
     private const PATH_ONBOARDING_TYPE = 'v3/user/accounts/onboardingType';
+    private const PATH_OAUTH_OTP_ONBOARDING_TYPE = 'v4/api/oauth/otp/onboardingType';
     private const PATH_OTP = 'v3/user/accounts/otp';
     private const PATH_OTP_VALIDATION = 'v3/user/accounts/otp/validation';
     private const PATH_LOGIN = 'v3/user/accounts/login';
@@ -36,16 +37,12 @@ final class AuthService
     /**
      * Existing users with a PIN already set skip OTP entirely.
      *
+     * @param string $channel 'WhatsApp' | 'SMS'
      * @return array{next: 'PIN_ENTRY'|'OTP_VERIFY'|'MAGIC_LINK'|'UNKNOWN', authType: ?string, otp: ?array}
      */
-    public function resolveOnboardingType(string $msisdn, string $deviceId): array
+    public function resolveOnboardingType(string $msisdn, string $deviceId, string $channel = 'SMS'): array
     {
-        $data = $this->client->post(self::PATH_ONBOARDING_TYPE, [
-            'msisdn' => $msisdn,
-            'device_id' => $deviceId,
-            'otp' => ['type' => null, 'sms_hash' => null, 'locale' => 'ID'],
-            'channel_code' => Config::CHANNEL_CODE,
-        ]);
+        $data = $this->requestOnboardingOtp($msisdn, $deviceId, $channel);
 
         $authType = $data['auth_type'] ?? null;
         $otp = $data['otp'] ?? null;
@@ -60,14 +57,63 @@ final class AuthService
         return ['next' => $next, 'authType' => $authType, 'otp' => $otp];
     }
 
-    /** @return array{otp: array{otp_ref_id: string, type: string, reff_type: ?string, length: ?int, cooldown_period: ?int}} */
-    public function requestOtp(string $msisdn, string $deviceId, ?string $smsHash = null): array
+    /**
+     * Request OTP via SMS or WhatsApp delivery channel.
+     *
+     * @param string $channel 'SMS' | 'WhatsApp'
+     * @return array{otp: array{otp_ref_id: string, type: string, reff_type: ?string, length: ?int, cooldown_period: ?int}, auth_type?: ?string}
+     */
+    public function requestOtp(string $msisdn, string $deviceId, string $channel = 'SMS', ?string $smsHash = null): array
     {
+        if (strcasecmp($channel, 'WhatsApp') === 0) {
+            return $this->requestWhatsAppOtp($msisdn, $deviceId, $smsHash ?? '');
+        }
+
+        // ponytail: fallback if 3rd arg was legacy smsHash string
+        if ($channel !== 'SMS' && $smsHash === null) {
+            $smsHash = $channel;
+            $channel = 'SMS';
+        }
+
         return $this->client->post(self::PATH_OTP, [
             'msisdn' => $msisdn,
             'device_id' => $deviceId,
             'otp' => ['type' => null, 'sms_hash' => $smsHash, 'locale' => 'ID'],
             'channel_code' => Config::CHANNEL_CODE,
+        ]);
+    }
+
+    /**
+     * Request OTP specifically via WhatsApp channel (using modern v4 onboardingType endpoint).
+     *
+     * @return array{auth_type?: string, otp: array{otp_ref_id: string, type: string, reff_type: ?string, length: ?int, cooldown_period: ?int}, otp_health_status?: array}
+     */
+    public function requestWhatsAppOtp(string $msisdn, string $deviceId, ?string $smsHash = ''): array
+    {
+        return $this->requestOnboardingOtp($msisdn, $deviceId, 'WhatsApp', $smsHash);
+    }
+
+    /**
+     * Request OTP / resolve onboarding type via modern v4 endpoint (supports WhatsApp and SMS).
+     *
+     * @param string $channel 'WhatsApp' | 'SMS'
+     * @return array{auth_type?: string, otp: array{otp_ref_id: string, type: string, reff_type: ?string, length: ?int, cooldown_period: ?int}, otp_health_status?: array}
+     */
+    public function requestOnboardingOtp(
+        string $msisdn,
+        string $deviceId,
+        string $channel = 'WhatsApp',
+        ?string $smsHash = '',
+    ): array {
+        return $this->client->post(self::PATH_OAUTH_OTP_ONBOARDING_TYPE, [
+            'msisdn' => $msisdn,
+            'device_id' => $deviceId,
+            'channel_code' => Config::CHANNEL_CODE,
+            'otp' => [
+                'channel' => $channel,
+                'sms_hash' => $smsHash ?? '',
+                'locale' => 'ID',
+            ],
         ]);
     }
 

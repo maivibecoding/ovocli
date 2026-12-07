@@ -1,4 +1,17 @@
 vendor/
 index.php
-composer.lock
 .phpunit.result.cache
+.phpunit.cache/
+.php-cs-fixer.cache
+
+# Local authentication state
+.ovo-*
+.env
+.env.*
+!.env.example
+
+# Reverse-engineering artifacts and local output
+*.apk
+*.apkm
+*.dex
+*.log

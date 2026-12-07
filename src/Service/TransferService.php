@@ -17,12 +17,14 @@ final class TransferService
 {
     private const MINIMUM_AMOUNT = 10_000;
 
-    private const PATH_BANK_LIST = 'v1.0/reference/master/ref_bank';
+    private const BASE_API_URL = 'https://api.ovo.id/';
+
+    private const PATH_BANK_LIST = self::BASE_API_URL . 'v1.0/reference/master/ref_bank';
     private const PATH_HISTORY = 'wallet/transaction/last';
-    private const PATH_INQUIRY = 'transfer/inquiry';
-    private const PATH_BANK_DIRECT = 'transfer/direct';
-    private const PATH_P2P = 'v1.0/api/customers/transfer';
-    private const PATH_VERIFY_IS_OVO = 'v1.1/api/auth/customer/isOVO';
+    private const PATH_INQUIRY = self::BASE_API_URL . 'transfer/inquiry';
+    private const PATH_BANK_DIRECT = self::BASE_API_URL . 'transfer/direct';
+    private const PATH_P2P = self::BASE_API_URL . 'v1.0/api/customers/transfer';
+    private const PATH_VERIFY_IS_OVO = self::BASE_API_URL . 'v1.1/api/auth/customer/isOVO';
 
     public function __construct(private readonly Client $client)
     {

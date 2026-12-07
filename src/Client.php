@@ -96,7 +96,7 @@ final class Client
     public function request(string $method, string $path, array|string|null $body = null, ?array $query = null, ?array $headers = null): array
     {
         $url = $this->buildUrl($path, $query ?? []);
-        $headers = $this->headers($headers);
+        $headers = $this->headers($headers, $url);
         $jsonBody = $this->encodeBody($body);
 
         $response = $this->http->request($method, $url, $jsonBody, $headers);
@@ -124,7 +124,7 @@ final class Client
      * @param array<string, string|scalar>|null $extra
      * @return array<string, string>
      */
-    private function headers(?array $extra = null): array
+    private function headers(?array $extra = null, string $url = ''): array
     {
         $headers = [
             'OS'           => Config::OS,
@@ -138,7 +138,9 @@ final class Client
         ];
 
         if ($this->accessToken !== null && $this->accessToken !== '') {
-            $headers['Authorization'] = "Bearer {$this->accessToken}";
+            $headers['Authorization'] = str_contains($url, 'api.ovo.id')
+                ? $this->accessToken
+                : "Bearer {$this->accessToken}";
         }
 
         if ($extra !== null) {

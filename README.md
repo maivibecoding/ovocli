@@ -1,279 +1,258 @@
-<p align="center">
-<a href="https://packagist.org/packages/lintangtimur/ovoid"><img src="https://img.shields.io/packagist/v/lintangtimur/ovoid.svg?style=popout-square"></a>
-<a href="https://github.com/lintangtimur/ovoid/blob/master/LICENSE"><img src="https://img.shields.io/github/license/lintangtimur/ovoid.svg?style=popout-square"></a>
-<img alt="Packagist" src="https://img.shields.io/packagist/dt/lintangtimur/ovoid?style=flat-square">
-</p>
+# ovocli
 
-<h2 align="center">ovoid — Unofficial OVO API client for PHP</h2>
+CLI interaktif berbahasa Indonesia untuk mengakses akun OVO melalui PHP: login OTP, cek saldo, riwayat, inquiry penerima transfer, dan pemeriksaan QRIS.
 
-A lightweight, zero-dependency PHP client for the OVO (`ovo.id`) mobile wallet API. It mirrors
-the request/response shapes the official app uses, so the endpoints behave the same way you'd
-see in the app.
+Proyek ini merupakan pengembangan dari [lintangtimur/ovoid](https://github.com/lintangtimur/ovoid), bukan aplikasi atau SDK resmi OVO. Lisensi dan atribusi proyek asal dipertahankan.
 
-> Research/educational use only. Not affiliated with OVO. This library does not bypass any
-> protection  it still needs real OTP/PIN credentials for the account it is used with, and
-> it cannot reproduce the hardware-bound ECDSA signature used by OVO's Digibank feature.
+## Daftar isi
 
-## Requirements
+- [Persyaratan](#persyaratan)
+- [Instalasi](#instalasi)
+- [Login pertama](#login-pertama)
+- [Menu CLI](#menu-cli)
+- [Transfer](#transfer)
+- [QRIS](#qris)
+- [Penyimpanan sesi](#penyimpanan-sesi)
+- [Troubleshooting](#troubleshooting)
+- [Pengembangan dan pengujian](#pengembangan-dan-pengujian)
+- [Struktur proyek](#struktur-proyek)
+- [Lisensi](#lisensi)
 
-- PHP 8.1+
-- `ext-curl`, `ext-openssl`
-- No other dependencies
+## Persyaratan
+
+- PHP CLI **8.1 atau lebih baru** untuk menjalankan aplikasi.
+- Ekstensi PHP `curl`, `json`, dan `openssl`.
+- Composer 2 dan Git.
+- Koneksi internet serta akun OVO dengan akses ke nomor penerima OTP.
+- Fitur transfer mengikuti persyaratan akun dan pembatasan OVO, termasuk status Premier.
+
+Untuk pengembangan, PHPUnit 10 memerlukan PHP **8.1+**, beserta ekstensi seperti `dom`, `xml`, `xmlwriter`, dan `mbstring`. Gunakan PHP 8.2+ bila tersedia; instalasi dependensi tetap mengikuti pemeriksaan platform Composer dan `composer.lock`.
+
+## Instalasi
+
+### 1. Siapkan PHP, Composer, dan Git
+
+Contoh pada Ubuntu/Debian:
 
 ```bash
-composer require lintangtimur/ovoid
-```
-## PORTS
-Jika PHP tidak nyaman bagimu bisa mencoba bahasa pemrograman lain, atau jika ingin menulis dibahasa tersebut silahkan ajukan Issue baru nanti akan saya list disini
-
-### Python
-- [@anysz/ovopy](https://github.com/anysz/ovopy) by [anysz](https://github.com/anysz)
-- [@AlfinAI/ovoid-python](https://github.com/AlfinAI/ovoid-python) by [AlfinAI](https://github.com/AlfinA)
-
-### Flutter
-- [@maulana20/ovoid-flutter](https://github.com/maulana20/ovoid-flutter) by [maulana20](https://github.com/maulana20)
-
-### GO
-- [@adibaulia/ovoid-go](https://github.com/adibaulia/ovoid-go) by [adibaulia](https://github.com/adibaulia)
-
-### Java
-- 
-
-### Ruby
-- [@namdevel/ovoid-ruby](https://github.com/namdevel/ovoid-ruby) by [namdevel](https://github.com/namdevel)
-
-### Javascript / nodejs
-- [@apriady/ovoid-nodejs](https://github.com/apriady/ovoid-nodejs) by [apriady](https://github.com/apriady)
-- 
-## Quick start — login
-
-OVO's login always requires a validated OTP, even for accounts that already have a PIN set.
-The flow is: **request OTP → validate the code → login with PIN** (PIN is RSA-encrypted
-automatically before it leaves your machine).
-
-```php
-use Stelin\OVOID;
-
-$deviceId = 'any-stable-string-you-generate-once';
-$ovo = new OVOID($deviceId);
-
-// 1) Request a code. The server sends either:
-//      - SMS with a 6-digit code, or
-//      - a magic link (WhatsApp/email) whose URL carries the code in its `?code=` query param.
-$otp = $ovo->auth->requestOtp('+62812xxxxxxx', $deviceId)['otp'];
-$otpRefId = $otp['otp_ref_id'];
-$otpType  = $otp['type']; // MUST be echoed back in validateOtp() — see below
-
-// 2) Validate whatever the user received (the 6-digit SMS code, OR the `code` value from the link).
-$validated = $ovo->auth->validateOtp('+62812xxxxxxx', $deviceId, $code, $otpRefId, $otpType);
-
-// 3) Log in. `otp_token` and `otp_ref_id` come from validateOtp().
-$login = $ovo->auth->loginWithPin(
-    '+62812xxxxxxx',
-    $pin,
-    $deviceId,
-    $validated['otp']['otp_token'],
-    $validated['otp']['otp_ref_id'],
-);
-
-// 4) Use the access token for everything else.
-$ovo->client->setAccessToken($login['auth']['access_token']);
-$balance = $ovo->balance->inquiryBalance();
+sudo apt update
+sudo apt install git composer php-cli php-curl php-mbstring php-xml unzip
 ```
 
-> **Two delivery channels, one validation call.** The server decides which channel to use; it
-> is reported by `requestOtp()` (and `resolveOnboardingType()`) via `otp.reff_type`:
-> `"OTP"` = SMS code, `"LINK"` = magic link. Both are validated with the same
-> `validateOtp()` — you only change what you pass as the `$code`.
+Pastikan PHP yang terpasang memenuhi versi minimum:
 
-> **Echo `type` back into `validateOtp()`.** The server rejects the call with
-> `OV00002 "type: non zero value required"` when `$type` is empty, so always pass through the
-> `type` returned by `requestOtp()` (values seen: `LOGIN`, `CREATION`, ...). Same for
-> `loginWithPin()`: `push_notification_id` must be non-empty (the wrapper falls back to
-> `device_id` for you).
-
-`resolveOnboardingType()` is **optional** — it mirrors the app's phone-number dispatch so you
-can peek at the account's channel *before* requesting a code:
-
-```php
-$onboarding = $ovo->auth->resolveOnboardingType('+62812xxxxxxx', $deviceId);
-// $onboarding['next'] === 'PIN_ENTRY' | 'OTP_VERIFY' | 'MAGIC_LINK' | 'UNKNOWN'
+```bash
+php -v
+php -m
+composer --version
+git --version
 ```
 
-You do **not** need it to log in: the `requestOtp → validateOtp → loginWithPin` sequence above
-is sufficient. Note that for some accounts the `onboardingType` endpoint returns `OV00013`
-("Anda Tidak Memiliki Akses"); that's a red herring for login — this library does not depend on
-it as a prerequisite.
+Pastikan `curl`, `json`, dan `openssl` muncul pada daftar modul. Versi paket sistem bergantung pada distribusi yang digunakan.
 
-## Feature examples
+### 2. Clone repository
 
-Everything below assumes you already have a session (see "Quick start — login"):
-
-```php
-use Stelin\OVOID;
-
-$ovo = new OVOID($deviceId);
-$ovo->client->setAccessToken($accessToken); // from $login['auth']['access_token']
+```bash
+git clone https://github.com/maivibecoding/ovocli.git
+cd ovocli
 ```
 
-### Balance
+Jika repository privat, gunakan akun GitHub yang memiliki akses.
 
-```php
-$balance = $ovo->balance->inquiryBalance();
+### 3. Instal dependensi
 
-// `wallet/inquiry` uses the OLDER `{status, data, message}` envelope, so read `['data']` yourself.
-$data = $balance['data'] ?? [];
-// OVO Cash ('001'), OVO Points ('600'), ... keyed by payment-method id:
-$ovoCash   = $data['001']['card_balance'] ?? null;
-$ovoPoints = $data['600']['card_balance'] ?? null;
-echo "OVO Cash: {$ovoCash}, OVO Points: {$ovoPoints}";
+Untuk penggunaan CLI:
+
+```bash
+composer install --no-dev --prefer-dist
+composer check-platform-reqs
 ```
 
-### History
+Untuk pengembangan dan menjalankan pengujian:
 
-```php
-$history = $ovo->history->getTransactionHistory(1, 10);            // page 1, limit 10
-$detail  = $ovo->history->getTransactionDetail($merchantId, $merchantInvoice);
+```bash
+composer install --prefer-dist
+composer check-platform-reqs
 ```
 
-### Transfer (read-only first)
+### 4. Jalankan
 
-```php
-// Always check validity/fees before executing anything:
-$bankList = $ovo->transfer->getBankList();
-$inquiry  = $ovo->transfer->inquiryTransfer($accountNo, $bankCode, $bankName, '50000', 'message');
-$isOvo    = $ovo->transfer->verifyCustomerIsOvo($mobileNumber, '50000', 'message');
+```bash
+php cli.php
 ```
 
-### Transfer (moves money)
+Tidak perlu web server, database, atau file `.env`. Jalankan di terminal interaktif. File sesi dibuat otomatis di direktori proyek; pengguna sistem yang menjalankan CLI harus dapat menulis ke direktori tersebut.
 
-```php
-// EXECUTES a real transfer. Throws AmountException if below the 10,000 minimum.
-$ovo->transfer->transferBankDirect(
-    $accountName, $accountNo, $accountNoDestination, '50000', $bankCode, $bankName);
-$ovo->transfer->transferP2p('50000', $targetOvoMsisdn, $trxId);
-```
+## Login pertama
 
-> ⚠️ The `transferBankDirect()` / `transferP2p()` methods move real money. Always call the
-> read-only `inquiryTransfer()` / `verifyCustomerIsOvo()` first, and test against your own
-> account.
+1. Pilih menu **1 — Request OTP**.
+2. Masukkan nomor HP akun OVO. Format `08…`, `628…`, dan `+628…` dinormalisasi oleh CLI.
+3. Pilih WhatsApp atau SMS. Pilihan kosong menggunakan WhatsApp.
+4. Tunggu OTP dan ikuti cooldown yang ditampilkan.
+5. Pilih menu **2 — Validasi OTP & Login dengan PIN**.
+6. Gunakan nomor dari permintaan OTP sebelumnya, masukkan kode OTP, lalu PIN OVO.
+7. Setelah server mengembalikan token, sesi disimpan otomatis.
+8. Pilih menu **3** untuk memeriksa saldo.
 
-### Registration (new OVO account)
+CLI memakai input terminal biasa, sehingga PIN yang diketik dapat terlihat di layar. Jangan membagikan rekaman terminal yang memuat PIN, OTP, atau respons autentikasi.
 
-```php
-// Same shape as loginWithPin(), but type "CREATE" and optional full name.
-$register = $ovo->auth->registerWithPin(
-    $msisdn, $pin, $deviceId,
-    $validated['otp']['otp_token'], $validated['otp']['otp_ref_id'],
-    fullName: 'Nama Pemilik',           // optional
-);
-```
+Tulisan “LOGIN AKTIF” berasal dari cache sesi lokal; itu bukan jaminan bahwa server masih menerima sesi tersebut.
 
-## Caching the session token
+## Menu CLI
 
-Logging in needs a fresh OTP each time, so you can cache the session to skip it while the
-token is still valid (~24 hours):
+| Menu | Fungsi |
+| --- | --- |
+| `1` | Meminta OTP melalui WhatsApp atau SMS |
+| `2` | Memvalidasi OTP dan login dengan PIN |
+| `3` | Menampilkan saldo OVO Cash dan Points |
+| `4` | Membaca riwayat transaksi |
+| `5` | Memeriksa status KYC dan akun |
+| `6` | Mengambil daftar bank |
+| `7` | Memeriksa penerima sesama OVO, kemudian menawarkan transfer |
+| `8` | Inquiry rekening bank, rincian biaya, dan konfirmasi transfer |
+| `9` | Memeriksa payload QRIS dan menampilkan detail merchant |
+| `10` | Menampilkan ringkasan token/sesi |
+| `11` | Menghapus cache token lokal |
+| `0` | Keluar |
 
-```php
-use Stelin\TokenCache;
+## Transfer
 
-$auth = TokenCache::load(__DIR__ . '/.ovo-token.json');
-if ($auth === null) {
-    // ...OTP + loginWithPin() as above...
-    TokenCache::save(__DIR__ . '/.ovo-token.json', $login['auth']);
-    $auth = $login['auth'];
-}
-$ovo->client->setAccessToken($auth['access_token']);
-```
+**Menu transfer mengarah ke layanan produksi, bukan sandbox.** Menjawab `y` pada konfirmasi akan memanggil endpoint pengiriman uang. Untuk sekadar mengecek nama, batalkan sebelum pengiriman.
 
-> `TokenCache` compares `expires_in` against the current time as an **absolute epoch
-> timestamp** (not as a duration) — see its PHPDoc for why.
+### Sesama OVO — menu 7
 
-`TokenCache::loadPendingOtp()` / `savePendingOtp()` do the same for an in-flight OTP request:
-if `requestOtp()` hits the cooldown (`OV00015`) on a retry, the *previous* `otp_ref_id` — and
-the SMS it already sent — are usually still valid. Save it after a successful `requestOtp()`
-and fall back to it on cooldown instead of giving up:
+1. Masukkan nomor HP tujuan.
+2. CLI langsung meminta verifikasi penerima dan menampilkan nama yang tersedia.
+3. Masukkan nominal, lalu catatan opsional.
+4. Periksa ringkasan penerima dan nominal.
+5. Ketik `y` hanya jika ingin mengirim; jawaban lain membatalkan.
 
-```php
-try {
-    $otp = $ovo->auth->requestOtp($msisdn, $deviceId)['otp'];
-    TokenCache::savePendingOtp(__DIR__ . '/.ovo-otp-pending.json', $otp);
-} catch (ApiException $e) {
-    $otp = TokenCache::loadPendingOtp(__DIR__ . '/.ovo-otp-pending.json', ignoreExpiry: true)
-        ?? throw $e; // nothing to fall back to
-}
-```
+### Rekening bank — menu 8
 
-## Services
+1. Masukkan kode bank tiga digit.
+2. Masukkan nomor rekening tujuan.
+3. CLI langsung melakukan inquiry dan menampilkan nama pemilik serta biaya admin.
+4. Masukkan nominal dan catatan opsional.
+5. Bila nominal atau catatan berubah, CLI memperbarui inquiry.
+6. Periksa ringkasan dan total debit sebelum konfirmasi.
 
-Everything is exposed on one `OVOID` instance:
+Contoh kode bank:
 
-| Service | Methods | Effect |
-|---|---|---|
-| `$ovo->auth` | `requestOtp()`, `validateOtp()`, `resolveOnboardingType()`, `loginWithPin()`, `registerWithPin()`, `stepUpInitiate()`, `verifyPin()`, `verifyOtp()`, `resendOtp()` | login / OTP / register / RBA step-up |
-| `$ovo->balance` | `inquiryBalance()` | read-only |
-| `$ovo->history` | `getTransactionHistory()`, `getTabunganHistory()`, `getPayLaterHistory()`, `getTransactionDetail()`, `getRecentTransactions()`, `getReceiptContent()`, `addFavoriteFromReceipt()`, `deleteRecentTransaction()` | read-only |
-| `$ovo->transfer` | `getBankList()`, `getTransferHistory()`, `inquiryTransfer()`, `verifyCustomerIsOvo()`, `getFavoriteTransfer()`, `addFavoriteBankTransfer()`, `addFavoriteP2pTransfer()`, `deleteFavoriteTransfer()` | read-only |
-| `$ovo->transfer` | `transferBankDirect()`, `transferP2p()` | **EXECUTES a transfer** |
-| `$ovo->payment` | `doQrPayment()`, `getPaymentMethod()`, `sendPayment()`, `getTip()`, `getCapPoint()` | payment / QR (⚠️ `doQrPayment` signature is experimental) |
-| `$ovo->qris` | `qrScanPay()`, `generateCheckoutData()` | read-only |
-| `$ovo->checkout` | `doCheckout()`, `getCheckoutDetail()`, `getPromos()`, `cancelPromo()` | merchant checkout |
-| `$ovo->billpay` | `getCategories()`, `getBillersByCategory()`, `inquiry()`, `payBill()`, `editFavorite()`, ... | bill payment |
-| `$ovo->linkage` | `getAllLinkages()`, `getTnc()`, `acceptTnc()`, `initiateLinkage()`, `linkPartnerAccount()`, `unlinkAccount()` | OAuth partner linkage |
-| `$ovo->kyc` | `getCustomerUpgradeStatus()`, `getKycStatus()` | read-only |
-| `$ovo->withdrawal` | `getWithdrawalSource()`, `getNominalSuggestions()`, `doWithdrawal()`, `generateWithdrawalCode()`, `getWithdrawalGuidance()` | cash out |
-| `$ovo->topup` | `getTopUpMenu()`, `getTopupDenom()`, `topUpDebitPrepare()`, `topupDebit()` | top-up (debit card) |
-| `$ovo->topupPartner` | `getStoreDetails()`, `generateTopUpPaymentCode()`, `getTopUpPaymentCode()` | top-up (voucher/agent) |
-| `$ovo->security` | `unlock()`, `unlockActionMark()`, `unlockAndValidateTrxId()` | wallet unlock / PIN re-validation |
+| Bank | Kode |
+| --- | --- |
+| BCA | `014` |
+| BRI | `002` |
+| Mandiri | `008` |
+| BNI | `009` |
+| CIMB Niaga | `022` |
+| Permata | `013` |
 
-Methods that move real money throw `\Stelin\Exception\AmountException` if the amount is below
-OVO's minimum (`10,000`). Always call the read-only `inquiryTransfer()` / `verifyCustomerIsOvo()`
-first, and test with your own account before relying on this in anything unattended.
+CLI saat ini menetapkan nominal minimum Rp10.000. Pemeriksaan nama awal menggunakan nominal inquiry Rp10.000 karena API memerlukan nominal; inquiry tersebut bukan eksekusi transfer. Pada prompt nominal, Enter memilih Rp10.000.
 
-## Response envelope
+Biaya mengikuti respons server. Implementasi saat ini memiliki fallback biaya Rp2.500 bila field biaya tidak tersedia, sehingga angka fallback bukan jaminan tarif aktual.
 
-Most endpoints wrap responses as `{response_code, response_version, response_message, data}` —
-`Client` unwraps this and you get `data` back directly.
+### Nama tersensor
 
-A few older endpoints use `{status, data, message}` instead (e.g. `wallet/inquiry`). Those do
-**not** match the unwrap condition, so they're returned unmodified — read `['data']` yourself
-for those specific calls (documented on the relevant method).
+Nama ditampilkan sesuai data server. Jika server hanya mengirim nama tersensor, CLI tidak dapat memulihkan karakter yang tidak dikirim.
 
-## Errors
+### GoPay dan DANA
 
-Every **non-2xx** API response throws `\Stelin\Exception\ApiException`, which carries the
-machine-readable OVO error code:
+Belum ada menu khusus atau alur top-up GoPay/DANA yang terverifikasi di proyek ini. Nomor virtual account dari aplikasi tujuan tidak otomatis dapat dipakai melalui endpoint transfer OVO. Gunakan petunjuk resmi aplikasi tujuan; jangan menganggap kombinasi kode bank/prefix tertentu pasti didukung.
 
-```php
-use Stelin\Exception\ApiException;
+### Status implementasi
 
-try {
-    $ovo->auth->requestOtp($msisdn, $deviceId);
-} catch (ApiException $e) {
-    // $e->responseCode: e.g. "OV00015" (rate limit), "OV00060" (invalid phone number)
-    // $e->getMessage(): the human-readable message OVO sent
-    // $e->payload: the full decoded response body
-    // $e->httpStatus: the HTTP status code
-}
-```
+Inquiry bank pernah berhasil diuji langsung. Keberhasilan inquiry **tidak membuktikan transfer end-to-end berhasil**. Alur pengiriman masih perlu validasi terhadap persyaratan server, termasuk otorisasi/PIN transaksi dan transaction ID. Saat ini menu tidak menjalankan langkah PIN transaksi tersendiri, dan P2P mengirim transaction ID kosong.
 
-Known codes:
+Pesan sukses CLI setelah pemanggilan API bukan pengganti verifikasi status transaksi akhir. Jika hasil ambigu atau koneksi terputus, periksa riwayat dan saldo sebelum mengulang agar tidak mengirim dua kali.
 
-| Code | Meaning |
-|---|---|
-| `OV00002` | field validation — message like `"<field>: non zero value required"` (empty `type`, `otp`, or `push_notification_id` in the login flow). Fill the field rather than retrying. |
-| `OV00003` / `OV00521` | rate limit / cooldown (~30 min) |
-| `OV00015` | OTP cooldown (~60 s) |
-| `OV00013` | "Anda Tidak Memiliki Akses" — generic access-denied; often session-invalid or a pre-login endpoint rejecting this account/device. Not caused by headers anymore (`client-id` is correct). |
-| `OV00060` | invalid phone number |
+## QRIS
 
-## Testing
+Menu **9** menerima **teks payload QR**, bukan file gambar:
+
+1. Decode gambar QR menjadi teks menggunakan pemindai QR.
+2. Pilih menu `9`.
+3. Tempel payload QRIS/teks QR.
+4. CLI meminta detail scan dari server dan menampilkan merchant, scan ID, serta nominal/biaya bila tersedia.
+
+Menu ini belum menyediakan upload gambar, decoder gambar, input nominal QR statis, checkout, atau eksekusi pembayaran. Nama dan detail merchant bergantung pada respons server.
+
+## Penyimpanan sesi
+
+| File lokal | Isi |
+| --- | --- |
+| `.ovo-device.txt` | Device ID stabil untuk instalasi ini |
+| `.ovo-token.json` | Token autentikasi akun |
+| `.ovo-otp-pending.json` | Data permintaan OTP yang belum selesai |
+
+Ketiganya dikecualikan oleh `.gitignore`. Jangan commit, mengunggah, atau membagikan file tersebut. Token disimpan di disk, bukan dalam penyimpanan terenkripsi.
+
+Menu `11` menghapus cache token lokal; tidak menjamin pencabutan sesi di server. Device ID tetap disimpan. Setelah login berhasil, file pending OTP dihapus oleh CLI.
+
+Jika memindahkan instalasi, pindahkan file lokal tersebut secara privat agar device ID dan sesi tetap konsisten. Jangan memasukkannya ke repository.
+
+## Troubleshooting
+
+| Masalah | Langkah pemeriksaan |
+| --- | --- |
+| `vendor/autoload.php` tidak ditemukan | Jalankan `composer install` di direktori proyek |
+| Versi PHP/ekstensi tidak memenuhi syarat | Periksa `php -v`, `php -m`, dan `composer check-platform-reqs` |
+| Tidak dapat menulis file sesi | Periksa izin direktori dan jalankan dengan pengguna pemilik proyek |
+| OTP WhatsApp gagal (`OV00618` / `OV00047`) | Coba SMS setelah cooldown |
+| OTP kedaluwarsa/tidak valid | Minta OTP baru lalu gunakan data permintaan terbaru |
+| `Account already login from other device` / `1089` | Sesi dapat tidak berlaku setelah login di perangkat lain; login ulang melalui menu `1` dan `2` |
+| `Not secure token detected` / `1025` | Periksa sesi dan gunakan kode client terbaru; host legacy memakai format Authorization berbeda |
+| HTTP 401 | Token ditolak atau sesi tidak berlaku; login ulang bila diperlukan |
+| Rekening tidak ditemukan | Periksa kode bank dan nomor rekening; dukungan VA dapat berbeda dari rekening biasa |
+| HTTP 404/500 atau gangguan sementara | Endpoint dapat berubah atau layanan sedang terganggu; simpan pesan error tanpa token/PIN |
+| Transfer gagal setelah inquiry berhasil | Inquiry dan pengiriman mempunyai persyaratan berbeda; periksa respons dan riwayat transaksi |
+
+Jangan menonaktifkan verifikasi TLS untuk mengatasi masalah koneksi.
+
+## Pengembangan dan pengujian
 
 ```bash
 composer install
+php -l cli.php
 composer test
 ```
 
-Tests are pure unit tests (crypto round-trips, request/response shape assertions against a
-fake HTTP client) — nothing hits the real API, so `composer test` is safe to run without
-credentials.
+Pengujian unit menggunakan transport HTTP tiruan. Hasil pengujian unit tidak menjamin endpoint produksi atau transaksi uang berhasil.
+
+Untuk memperbarui instalasi dari GitHub:
+
+```bash
+git pull --ff-only
+composer install --no-dev --prefer-dist
+```
+
+Simpan perubahan lokal terlebih dahulu jika Git menolak pembaruan. File sesi yang diabaikan Git tetap berada di instalasi lokal.
+
+Saat melaporkan masalah, sertakan versi PHP, langkah reproduksi, menu yang digunakan, serta kode/pesan error. Hapus token, OTP, PIN, nomor rekening, dan data akun dari log.
+
+## Struktur proyek
+
+```text
+ovocli/
+├── cli.php              # Terminal interaktif
+├── example.php          # Contoh inisialisasi client
+├── autoload.php         # Loader kompatibilitas
+├── composer.json        # Persyaratan dan autoload
+├── composer.lock        # Versi dependensi terkunci
+├── phpunit.xml          # Konfigurasi pengujian
+├── src/
+│   ├── Client.php       # HTTP dan autentikasi request
+│   ├── OVOID.php        # Entry point kompatibilitas CLI
+│   ├── Ovoid.php        # Facade layanan
+│   ├── TokenCache.php   # Penyimpanan sesi
+│   ├── Http/
+│   ├── Exception/
+│   └── Service/         # Auth, transfer, QRIS, saldo, dan lainnya
+├── tests/
+└── LICENSE
+```
+
+Direktori `vendor/`, file sesi, dan artefak APK tidak disertakan dalam repository. Kunci di `tests/Fixtures/` adalah fixture pengujian, bukan kredensial akun.
+
+## Lisensi
+
+[MIT](LICENSE). Kredit proyek asal: [lintangtimur/ovoid](https://github.com/lintangtimur/ovoid). Nama dan merek OVO dimiliki pemiliknya masing-masing.
