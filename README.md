@@ -16,6 +16,8 @@ Proyek ini merupakan pengembangan dari [lintangtimur/ovoid](https://github.com/l
 - [Troubleshooting](#troubleshooting)
 - [Pengembangan dan pengujian](#pengembangan-dan-pengujian)
 - [Struktur proyek](#struktur-proyek)
+- [Komunitas dan kontak](#komunitas-dan-kontak)
+- [Donasi](#donasi)
 - [Lisensi](#lisensi)
 
 ## Persyaratan
@@ -252,6 +254,26 @@ ovocli/
 ```
 
 Direktori `vendor/`, file sesi, dan artefak APK tidak disertakan dalam repository. Kunci di `tests/Fixtures/` adalah fixture pengujian, bukan kredensial akun.
+
+## Komunitas dan kontak
+
+Bergabung dengan komunitas Ruvantixa untuk berdiskusi, berbagi pengalaman, dan mengikuti kabar proyek.
+
+- **Grup Telegram:** [Ruvantixa Community](https://t.me/RuvantixaCommunity)
+- **Telegram owner:** [@ruvantixa](https://t.me/ruvantixa)
+- **WhatsApp:** [085861729278](https://wa.me/6285861729278)
+
+## Donasi
+
+Jika proyek ini bermanfaat, kamu dapat mendukung pengembangannya melalui donasi sukarela via QRIS berikut. Terima kasih atas dukungannya!
+
+<p align="center">
+  <img src="assets/qris-ruvantixa.jpg" alt="QRIS donasi RUVANTIXA, Organisasi" width="360">
+</p>
+
+[Buka atau unduh gambar QRIS ukuran penuh](assets/qris-ruvantixa.jpg).
+
+Pindai QRIS menggunakan aplikasi pembayaran yang mendukung QRIS, atau pilih gambar dari galeri bila aplikasi menyediakan fitur tersebut. Masukkan nominal donasi dan periksa nama penerima **RUVANTIXA, Organisasi** sebelum mengonfirmasi pembayaran.
 
 ## Lisensi
 
