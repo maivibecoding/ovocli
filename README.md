@@ -1,10 +1,26 @@
-# ovocli
+# ovocli — OVO CLI untuk PHP
 
-CLI interaktif berbahasa Indonesia untuk mengakses akun OVO melalui PHP: login OTP, cek saldo, riwayat, inquiry penerima transfer, dan pemeriksaan QRIS.
+**Cek saldo OVO dan riwayat transaksi dari terminal.** `ovocli` adalah client PHP tidak resmi (*unofficial*) dengan menu berbahasa Indonesia. Kamu juga bisa memeriksa nama penerima sebelum transfer atau membaca detail merchant dari teks QRIS.
 
 Proyek ini merupakan pengembangan dari [lintangtimur/ovoid](https://github.com/lintangtimur/ovoid), bukan aplikasi atau SDK resmi OVO. Lisensi dan atribusi proyek asal dipertahankan.
 
-## Daftar isi
+[Panduan instalasi](#instalasi) · [Daftar menu](#menu-cli) · [Komunitas Ruvantixa](#komunitas-dan-kontak) · [Donasi](#donasi)
+
+### Mulai dalam satu menit
+
+Sudah punya PHP CLI dan Composer? Jalankan:
+
+```bash
+git clone https://github.com/maivibecoding/ovocli.git
+cd ovocli
+composer install --no-dev --prefer-dist
+php cli.php
+```
+
+Saat menu terbuka, pilih `1` untuk meminta OTP, `2` untuk login, lalu `3` untuk melihat saldo. Jika ini instalasi PHP pertamamu, ikuti [panduan instalasi lengkap](#instalasi).
+
+<details>
+<summary><strong>Jelajahi panduan lengkap</strong></summary>
 
 - [Persyaratan](#persyaratan)
 - [Instalasi](#instalasi)
@@ -19,6 +35,8 @@ Proyek ini merupakan pengembangan dari [lintangtimur/ovoid](https://github.com/l
 - [Komunitas dan kontak](#komunitas-dan-kontak)
 - [Donasi](#donasi)
 - [Lisensi](#lisensi)
+
+</details>
 
 ## Persyaratan
 
